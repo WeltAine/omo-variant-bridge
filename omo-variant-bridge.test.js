@@ -20,12 +20,12 @@ const variants = Object.fromEntries(["low", "medium", "high", "xhigh"]
   .map(level => [level, { reasoningEffort: level }]))
 
 beforeEach(() => {
-  policy = { enabled: true, providers: ["demo"], librarian: true }
+  policy = { enabled: true, providers: ["demo"] }
   profile = {
     agents: {
       sisyphus: { model: "demo/base", reasoning: "high" },
       prometheus: { model: "demo/base", variant: "medium" },
-      librarian: { model: "demo/fast", variant: "low" },
+      explore: { model: "demo/fast", reasoning: "high" },
       "sisyphus-junior": { model: "demo/base", variant: "medium" }
     },
     categories: {
@@ -112,26 +112,21 @@ test("resets state when switching profiles", async () => {
   expect(await send()).toBe("high")
 })
 
-test("adds an opt-in read-only librarian and respects existing restrictions", async () => {
-  const { config } = await start({ permission: { webfetch: "deny", read: "ask" },
-    agent: { [main]: { model: "demo/base" } } })
-  const lib = config.agent.librarian
-  expect(lib.mode).toBe("subagent")
-  expect(lib.permission["*"]).toBe("deny")
-  expect(lib.permission.read["*"]).toBe("ask")
-  expect(lib.permission.webfetch).toBeUndefined()
-  expect(lib.permission.websearch).toBe("ask")
-  expect(lib.permission.bash).toBeUndefined()
-  expect(lib.permission.edit).toBeUndefined()
+test("applies Explore's own effort without changing the native agent", async () => {
+  const config = { agent: { [main]: { model: "demo/base" },
+    explore: { model: "demo/fast", mode: "subagent", permission: { edit: "deny" } } } }
+  const original = structuredClone(config)
+  const { send } = await start(config)
+  expect(await send({ agent: "explore", id: "fast" })).toBe("high")
+  expect(await send({ agent: "explore", id: "fast", variant: "low" })).toBe("low")
+  expect(config).toEqual(original)
 })
 
-test("never replaces an existing or disabled librarian", async () => {
-  const original = { model: "demo/original" }
-  const config = { agent: { [main]: { model: "demo/base" }, librarian: original } }
-  expect((await start(config)).config.agent.librarian).toBe(original)
-  policy.librarian = false
-  expect((await start()).config.agent.librarian).toBeUndefined()
+test("legacy settings cannot register extra agents or change permissions", async () => {
   policy.librarian = true
-  profile.disabled_agents = ["librarian"]
-  expect((await start()).config.agent.librarian).toBeUndefined()
+  profile.agents.librarian = { model: "demo/fast", variant: "low" }
+  const config = { permission: { webfetch: "deny" }, agent: { [main]: { model: "demo/base" } } }
+  const original = structuredClone(config)
+  await start(config)
+  expect(config).toEqual(original)
 })

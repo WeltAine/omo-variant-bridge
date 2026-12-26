@@ -11,7 +11,7 @@
 - OMO 使用 `~/.omo/omo.jsonc` 中的 `[opencode]` 配置块，包含 `agents` 和 `categories`。
 - 模型以 `供应商 ID/模型 ID` 指定。只支持模型在 `variants` 中声明且与 `reasoningEffort` 同名的档位。
 - 插件不选择模型、不改写 OMO 配置、不处理计费，也不把不支持的档位转换为其他参数。
-- 可选补回只读的 `librarian` 子助手。已有同名助手或明确禁用时，插件会跳过这一步。
+- 插件只传递推理强度，助手的注册和工具权限由 OpenCode 与 OMO 管理。
 
 ## 安装
 
@@ -21,8 +21,7 @@
 ```json
 {
   "enabled": true,
-  "providers": ["demo"],
-  "librarian": false
+  "providers": ["demo"]
 }
 ```
 
@@ -54,7 +53,7 @@
     "agents": {
       "sisyphus": { "model": "demo/example", "reasoning": "high" },
       "sisyphus-junior": { "model": "demo/example", "reasoning": "high" },
-      "librarian": { "model": "demo/example", "reasoning": "low" }
+      "explore": { "model": "demo/example", "reasoning": "high" }
     },
     "categories": {
       "quick": { "model": "demo/example", "reasoning": "low" },
@@ -72,10 +71,13 @@
 - `chat.message` 在内存中保留最多 1024 条消息 ID 与档位的对应关系。重新加载配置后清空。插件不记录提示词或响应内容。
 - `chat.params` 优先采用原始消息选择，其次看当前消息的 `variant`，最后在助手模型匹配时读取 `reasoning`、`variant` 或 `reasoningEffort`。通过模型的档位检查后才会写入参数。
 - 类别委派依赖 OMO 把选择传给 `chat.message`。如果原始档位已丢失，插件无法单凭模型名区分多个使用同一模型的类别。它也不会恢复被上游迁移合并的旧类别。
-- 开启 `librarian` 需要同时配置该助手的模型。补回的助手默认拒绝命令、编辑与其他额外工具，网页工具需要确认。已有工具限制可能使部分读取功能不可用。
+
+## 从旧版升级
+
+OMO 已将本地代码检索和外部文档研究合并到 [Explore](https://github.com/code-yeongyu/oh-my-openagent/pull/17345)。替换插件文件后，旧的 `librarian` 开关会被忽略，可以删除。若曾单独配置该助手，请在当前预设中为 `explore` 选择模型和强度，再移除旧的 `agents.librarian` 条目。插件不会自动迁移个人配置。
 
 ## 测试与卸载
 
-在仓库目录运行 `bun test`。测试通过模拟配置文件检查手动档位、并发委派、预设切换、禁用规则和只读权限，无需连接模型服务。
+在仓库目录运行 `bun test`。测试通过模拟配置文件检查手动档位、并发委派、预设切换、禁用规则和原生助手配置是否保持不变，无需连接模型服务。
 
 将本地开关 `enabled` 设为 `false` 并重启即可停用。完全卸载时移除安装的插件和本地开关文件即可。
